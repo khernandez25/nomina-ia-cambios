@@ -1,4 +1,5 @@
 from logging.config import fileConfig
+import os
 
 from alembic import context
 from sqlalchemy import engine_from_config, pool
@@ -23,6 +24,7 @@ import nomina.modules.m17_periodo.infrastructure.orm_models  # noqa
 import nomina.modules.m22_portal.infrastructure.orm_models  # noqa
 
 config = context.config
+
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
@@ -30,22 +32,50 @@ target_metadata = Base.metadata
 
 
 def run_migrations_offline() -> None:
+    database_url = os.getenv(
+        "DATABASE_URL",
+        config.get_main_option("sqlalchemy.url"),
+    )
+
     context.configure(
-        url=config.get_main_option("sqlalchemy.url"),
+        url=database_url,
         target_metadata=target_metadata,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
     )
+
     with context.begin_transaction():
         context.run_migrations()
 
 
 def run_migrations_online() -> None:
     cfg = config.get_section(config.config_ini_section)
-    cfg["sqlalchemy.url"] = cfg["sqlalchemy.url"].replace("+asyncpg", "")
-    connectable = engine_from_config(cfg, prefix="sqlalchemy.", poolclass=pool.NullPool)
+
+    database_url = os.getenv(
+        "DATABASE_URL",
+        cfg["sqlalchemy.url"],
+    )
+
+    # Alembic trabaja con un driver síncrono
+    database_url = (
+        database_url
+        .replace("+asyncpg", "+psycopg2")
+    )
+
+    cfg["sqlalchemy.url"] = database_url
+
+    connectable = engine_from_config(
+        cfg,
+        prefix="sqlalchemy.",
+        poolclass=pool.NullPool,
+    )
+
     with connectable.connect() as connection:
-        context.configure(connection=connection, target_metadata=target_metadata)
+        context.configure(
+            connection=connection,
+            target_metadata=target_metadata,
+        )
+
         with context.begin_transaction():
             context.run_migrations()
 

@@ -72,7 +72,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!ready) return;
     if (!user) {
-      login("admin@nomina.local", "Admin123!").catch(() => {
+      login("admin@nomina.local", "Guar123!").catch(() => {
         const isPublic = pathname === "/login";
         if (!isPublic) router.replace("/login");
       });
